@@ -73,6 +73,14 @@ button.go:active{transform:translateY(3px);box-shadow:0 1px 0 #b83d22}
 @media(min-width:601px){.big #side{grid-template-columns:150px minmax(0,1fr) minmax(0,1fr);gap:12px}.big #res{grid-column:auto;height:100%}.big #offer,.big #esc{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(min-width:1000px){#game.big{grid-template-columns:140px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}.big #side{grid-template-columns:1fr;gap:10px}.big #res{height:auto;flex-wrap:wrap}.big #res>div{flex:1 1 60px}.big #offer,.big #esc{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.big #res{padding:4px 10px}.big #res>div{display:flex;gap:14px;flex-wrap:wrap}}
+.crew [hidden]{display:none}.crew .err{color:#b3260f;font-weight:700;margin:0;max-width:none;font-size:16px}
+#home .crew p{margin:0;max-width:none;font-size:16px}
+#code{text-transform:uppercase;letter-spacing:.2em;font-weight:900}
+.names input:disabled{background:#dceeed;border-style:dashed;opacity:1}
+#lobby{display:grid;gap:12px}#lobby h2{font-size:22px}#lcode{font:400 44px/1 "Lilita One",sans-serif;letter-spacing:.12em;user-select:all}
+#llink{overflow-wrap:anywhere;user-select:all;font-size:14px!important}
+#lseats{display:grid;gap:8px}#lseats div{display:flex;gap:8px;align-items:center;font-weight:700}#lseats svg{width:28px;flex:none}
+#off{position:fixed;z-index:5;left:50%;top:12px;transform:translateX(-50%);background:#d3260f;color:#fff;border-radius:12px;padding:8px 16px;font-weight:900}
 dialog{border:0;border-radius:20px;background:var(--foam);color:var(--ink);max-width:620px;width:calc(100% - 32px);max-height:86vh;padding:24px;overflow:auto}
 dialog::backdrop{background:#062c3dcc}dialog h2{font-size:32px}dialog h3{margin:18px 0 4px;font-size:17px}dialog p,dialog ul{margin:4px 0}dialog ul{padding-left:20px}
 dialog button:not(.go){background:#c9e6e5;color:var(--ink)}
@@ -85,13 +93,18 @@ dialog button:not(.go){background:#c9e6e5;color:var(--ink)}
  <form id="setup">
   <div><h1>Îles en vue</h1><p>Compose ton archipel. Chaque signal doit trouver son île. De 2 à 4 joueurs, entre vous ou contre l'ordinateur.</p></div>
   <div class="crew">
+   <div id="lobby" hidden><h2>Partie créée</h2><p>Envoie ce lien, ou donne le code :</p><div id="lcode"></div><p id="llink"></p><div id="lseats" aria-live="polite"></div><p>La partie démarre toute seule quand tout le monde est là.</p><div class="row"><button type="button" class="go" id="share">Envoyer le lien</button><button type="button" class="alt" id="lquit">Retour</button></div></div>
+   <div class="seg" id="mode" role="group" aria-label="Type de partie"></div>
    <div class="seg" id="nb" role="group" aria-label="Nombre de joueurs"></div>
    <div class="names" id="names"></div>
-   <div class="row"><button class="go" id="start">Lever l'ancre</button><button type="button" class="alt" id="resume" hidden>Reprendre la partie</button><button type="button" class="alt" data-rules>Règles</button></div>
+   <div class="names" id="codeRow" hidden><label>Code<input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6 caractères"></label></div>
+   <p class="err" id="err" role="alert" hidden></p>
+   <div class="row" id="go"><button class="go" id="start">Lever l'ancre</button><button type="button" class="alt" id="resume" hidden>Reprendre la partie</button><button type="button" class="alt" id="resumeNet" hidden></button><button type="button" class="alt" data-rules>Règles</button></div>
   </div>
  </form>
 </main>
 
+<div id="off" role="status" hidden>Connexion perdue, nouvel essai…</div>
 <main id="game" class="gut" hidden>
  <div id="top"><div id="pl"></div><button data-rules>Règles</button><button id="quit">Quitter</button></div>
  <div id="side"><section id="res" aria-live="off"></section><section><h2 id="offT">Au large</h2><div class="tiles" id="offer"></div></section><section><h2 id="escT">Escale et pioche</h2><div class="tiles" id="esc"></div></section></div>
@@ -116,6 +129,7 @@ dialog button:not(.go){background:#c9e6e5;color:var(--ink)}
  <h3>Fin</h3>
  <p>Dès qu'un joueur atteint 75, 60 ou 45 points (à 2, 3 ou 4 joueurs), on termine le tour de table. Même chose quand il reste quatre tuiles ou moins en pioche. À égalité, le premier arrivé à ce score l'emporte.</p>
  <h3>L'ordinateur</h3><p>Il suit les mêmes règles que toi et ne voit que le dos de la pioche. Facile hésite souvent, Moyen vise les points, Difficile prépare ses coups et te gêne quand il peut.</p>
+ <h3>À distance</h3><p>Choisis « À distance », crée la partie et envoie le lien. Chacun joue depuis son appareil et voit les coups des autres en une ou deux secondes. Tu peux fermer la page : la partie se garde 30 jours. Pour changer d'appareil, rejoins avec le même code et le même nom.</p>
  <h3>Raccourcis</h3><p>R pour tourner, Entrée pour valider, Échap pour annuler. Clique sur un joueur pour voir son archipel. Le bouton + du plateau l'agrandit, puis zoome ; − fait l'inverse. La molette zoome aussi, et tu déplaces le plateau en le faisant glisser.</p>
  <p style="margin-top:16px"><button class="go" data-close>Compris</button></p>
 </dialog>
@@ -177,7 +191,7 @@ function play(p,id,x,y,rot){const b=p.b.map(t=>({...t,lit:[...t.lit]})),nw={id,x
  return{b,free,rent,gain,lits,beams,woke:woke.length}}
 const spots=p=>{if(!p.b.length)return[[0,0]];const has=new Set(p.b.map(t=>t.x+','+t.y)),o=new Map;for(const t of p.b)for(const [x,y] of [[0,1],[1,0],[0,-1],[-1,0]]){const k=(t.x+x)+','+(t.y+y);if(!has.has(k))o.set(k,[t.x+x,t.y+y])}return[...o.values()]};
 const refill=()=>{S.offer=S.deck.splice(0,5);if(S.deck.length<=4)S.last=true};
-function newGame(names,ais=[]){let pl=names.map((name,i)=>({name,c:i,ai:ais[i]||0,b:[],free:24,rent:0,score:0}));const k=Math.floor(Math.random()*pl.length);pl=[...pl.slice(k),...pl.slice(0,k)];pl.forEach((p,i)=>p.stamp=i);
+function newGame(names,ais=[],whos=[]){let pl=names.map((name,i)=>({name,c:i,ai:ais[i]||0,...(whos[i]?{who:whos[i]}:{}),b:[],free:24,rent:0,score:0}));const k=Math.floor(Math.random()*pl.length);pl=[...pl.slice(k),...pl.slice(0,k)];pl.forEach((p,i)=>p.stamp=i);
  S={pl,deck:shuf(SET.map((_,i)=>i)),offer:[],esc:[],cur:0,phase:'pick',held:null,queue:[],inEsc:false,taken:false,last:false,clock:9,msg:'',beams:[]};refill();sel=null;view=null}
 function confirmMove(){if(!sel?.at)return;const p=S.pl[active()],id=selId(),r=play(p,id,...sel.at,sel.rot);
  S.fresh=r.b.map((t,i)=>({mv:t.lit.flatMap((l,j)=>l&&!p.b[i]?.lit[j]?[j]:[]),back:t.done&&!p.b[i]?.done}));p.b=r.b;p.free=r.free;p.rent+=r.rent;const d=r.gain-2*r.rent;if(d){p.score+=d;p.stamp=S.clock++}
@@ -185,7 +199,7 @@ function confirmMove(){if(!sel?.at)return;const p=S.pl[active()],id=selId(),r=pl
  S.beams=r.beams;S.msg=sum(r);S.phase='done';sel=null;view=null;draw();auto()}
 // Laisse voir le résultat deux secondes, puis passe la main
 let timer=0,brain=0,step=null;
-function auto(){clearTimeout(timer);clearTimeout(brain);if(S.phase!=='done')return kick();timer=setTimeout(()=>{if(!$('game').hidden&&S.phase==='done')next()},S.pl[active()].ai?1500:2000)}
+function auto(){clearTimeout(timer);clearTimeout(brain);if(S.phase!=='done')return kick();timer=setTimeout(()=>{if(!$('game').hidden&&S.phase==='done')next()},(S.pl[active()].ai?1500:2000)+(drives()?0:9000))}
 const canDock=()=>S.phase==='pick'&&S.held==null&&S.offer.length===1&&S.deck.length>0&&S.esc.length<4;
 const canDraw=()=>S.phase==='pick'&&!!S.docked&&S.held==null;
 function next(){S.beams=[];view=null;sel=null;
@@ -232,21 +246,21 @@ function decide(level){const L=LEVEL[level],a=active(),p=S.pl[a],high=Math.max(.
 
 // Tour de l'ordinateur : il choisit, montre son essai, puis pose
 const isAI=()=>!!S.pl[active()]?.ai&&(S.phase==='pick'||S.phase==='esc');
-function kick(){clearTimeout(brain);if(!isAI())return;const G=S,go=(f,ms)=>{step=()=>{clearTimeout(brain);if(S===G&&!$('game').hidden&&isAI())f()};brain=setTimeout(step,ms)};
- if(canDraw())return go(()=>{dock();kick()},2000);
+function kick(){clearTimeout(brain);if(!isAI())return;const G=S,late=drives()?0:15000,go=(f,ms)=>{step=()=>{clearTimeout(brain);if(S===G&&!$('game').hidden&&isAI())f()};brain=setTimeout(step,ms)};
+ if(canDraw())return go(()=>{dock();kick()},2000+late);
  go(()=>{const d=decide(S.pl[active()].ai);
   if(d.act==='pass')return next();
   if(d.act==='dock'){S.esc.push(S.offer.pop());S.docked=true;sel=null;draw();return kick()}
-  sel=d.sel;draw();go(confirmMove,2500)},2000)}
+  sel=d.sel;draw();go(confirmMove,2500)},2000+late)}
 // Passe tout de suite à l'étape suivante du tour de l'ordinateur
-const fast=()=>{if(S.phase==='done')next();else if(isAI())step?.()};
+const fast=()=>{if(!drives())return;if(S.phase==='done')next();else if(isAI())step?.()};
 
 /* ---------- affichage ---------- */
 function draw(){save();$('home').hidden=true;$('game').hidden=false;
- const a=active()??S.cur,me=S.pl[a],v=view??a,p=S.pl[v],can=S.phase==='pick'||S.phase==='esc',hum=can&&!isAI(),fin=S.phase!=='end'&&(S.last||S.pl.some(q=>q.score>=target()));
+ const a=active()??S.cur,me=S.pl[a],v=view??a,p=S.pl[v],can=S.phase==='pick'||S.phase==='esc',hum=can&&!locked(),fin=S.phase!=='end'&&(S.last||S.pl.some(q=>q.score>=target()));
  const exact=hum&&sel?.at?2*play(me,selId(),...sel.at,sel.rot).rent:null;
  const tag=(id,on)=>{if(!hum)return'';const c=on&&exact!=null?exact:costOf(me,id);return c?`<em class="cost" data-cost="${c}">−${c}</em>`:''};
- $('pl').innerHTML=S.pl.map((q,i)=>`<button data-v="${i}" class="${i===a&&S.phase!=='end'?'on':''} ${view===i?'see':''}" aria-label="Voir l'archipel de ${esc(q.name)}">${token(q.c)}<span>${esc(q.name)}</span><small><b class="${q.score<0?'neg':''}">${fm(q.score)}</b>/${target()} · ${s(q.free,'jeton')}</small>${i===v?'':'<i>Voir</i>'}</button>`).join('');
+ $('pl').innerHTML=S.pl.map((q,i)=>`<button data-v="${i}" class="${i===a&&S.phase!=='end'?'on':''} ${view===i?'see':''}" aria-label="Voir l'archipel de ${esc(q.name)}">${token(q.c)}<span>${esc(q.name)}${net&&q.who===ME?' (toi)':''}</span><small><b class="${q.score<0?'neg':''}">${fm(q.score)}</b>/${target()} · ${s(q.free,'jeton')}</small>${i===v?'':'<i>Voir</i>'}</button>`).join('');
  $('offT').textContent='Au large'+(fin?' (dernier tour)':'');
  $('offer').innerHTML=S.offer.map((id,i)=>`<button data-src="offer" data-i="${i}" aria-label="${label(id)}" class="${sel?.src==='offer'&&sel.i===i?'sel':''}" ${S.phase==='pick'&&S.held==null&&hum?'':'disabled'}>${sel?.src==='offer'&&sel.i===i?wrap(id,sel.rot,me.c):wrap(id,0)}${S.phase==='pick'?tag(id,sel?.src==='offer'&&sel.i===i):''}</button>`).join('')+'<div class="slot"></div>'.repeat(5-S.offer.length);
  $('offer').className='tiles'+(S.phase==='pick'?'':' dim');
@@ -257,6 +271,7 @@ function draw(){save();$('home').hidden=true;$('game').hidden=false;
  const pre=v===a&&can&&sel?.at?play(p,selId(),...sel.at,sel.rot):null,tot=24+p.rent+(pre?.rent||0),f=pre?pre.free:p.free,low=f<4,ns=p.score+(pre?pre.gain-2*pre.rent:0);
  $('res').className=low?'low':'';$('res').innerHTML=`${token(p.c)}<div><h2></h2><p><b>${pre&&pre.free!==p.free?p.free+' → '+f:f}</b> ${f>1?'jetons':'jeton'} sur ${tot}${low?' · bientôt à court':''}</p><p>Score <b class="${ns<0||ns<p.score?'neg':''}">${ns!==p.score?fm(p.score)+' → '+fm(ns):fm(ns)}</b></p><div class="pips" aria-hidden="true">${Array.from({length:tot},(_,i)=>`<i style="${i<f?'background:'+PCOL[p.c]:''}"></i>`).join('')}</div></div>`;$('res').querySelector('h2').textContent='Réserve '+de(p.name);
  $('wrap').style.setProperty('--pc',PCOL[p.c]);
+ document.title=(net&&hum?'À toi ! ':'')+'Îles en vue';
  board(p,v===a&&can,hum);bar(a,me,v,hum)}
 
 // Zoom et vue agrandie : zoom 1 = tout l'archipel visible
@@ -301,8 +316,9 @@ $('sea').addEventListener('pointerleave',()=>{const R=$('ray');if(R)R.innerHTML=
 function bar(a,me,v,can){let m='',b='';const btn=(id,t,k='')=>`<button data-act="${id}" class="${k}">${t}</button>`;
  if(S.phase==='end'){m='Partie terminée.';b=btn('end','Voir le classement','go')}
  else if(v!==a){m=`Tu regardes l'archipel ${de(S.pl[v].name)}.`;b=btn('back',`Revenir à ${esc(me.name)}`,'go')}
- else if(S.phase==='done'){m=`${me.name} : ${S.msg}`;if(me.ai)b=btn('fast','Accélérer')}
- else if(isAI()){b=btn('fast','Accélérer');m=canDraw()?`${me.name} dépose l'île à l'escale et prend la pioche.`:sel?.at?`${me.name} pose : ${sum(play(me,selId(),...sel.at,sel.rot))}`:`${me.name} regarde les îles au large…`}
+ else if(S.phase==='done'){m=`${me.name} : ${S.msg}`;if(me.ai&&drives())b=btn('fast','Accélérer')}
+ else if(isAI()){b=drives()?btn('fast','Accélérer'):'';m=canDraw()?`${me.name} dépose l'île à l'escale et prend la pioche.`:sel?.at?`${me.name} pose : ${sum(play(me,selId(),...sel.at,sel.rot))}`:`${me.name} regarde les îles au large…`}
+ else if(!mine())m=canDraw()?`${me.name} a déposé une île à l'escale et va piocher.`:S.phase==='esc'?`Escale ! ${me.name} choisit…`:`C'est au tour ${de(me.name)}. Tu verras son coup ici.`;
  else if(canDraw()){m=`${me.name}, clique sur la pioche pour prendre l'île du dessus. Tu devras la poser.`;b=btn('undock',"Reprendre l'île déposée")}
  else if(sel?.at){m=sum(play(me,selId(),...sel.at,sel.rot));b=btn('left','↺ Tourner')+btn('right','Tourner ↻')+btn('cancel','Annuler')+btn('ok','Poser ici','go')}
  else if(sel){m=canDock()?`${me.name}, pose cette île dans ton archipel ou dépose-la à l'escale.`:`${me.name}, choisis où poser cette île.`;const c=costOf(me,selId());if(c)m+=' '+lack(c);b=S.held==null?btn('cancel','Annuler'):''}
@@ -314,15 +330,15 @@ function bar(a,me,v,can){let m='',b='';const btn=(id,t,k='')=>`<button data-act=
 {let keep=null;const back=()=>{if(keep!=null){if($('msg').dataset.h)$('msg').textContent=keep;delete $('msg').dataset.h;keep=null}};
  $('side').addEventListener('pointerover',e=>{const c=e.target.closest('button')?.querySelector('[data-cost]');back();if(c&&!sel){keep=$('msg').textContent;$('msg').textContent=lack(+c.dataset.cost);$('msg').dataset.h=1}});
  $('side').addEventListener('pointerleave',back)}
-const rot=n=>{if(sel?.at&&!isAI()){sel.rot=(sel.rot+n)%4;draw()}};
-const cancel=()=>{if(!sel||isAI())return;if(sel.src==='held')sel.at=S.pl[active()].b.length?null:[0,0];else sel=null;draw()};
+const rot=n=>{if(sel?.at&&!locked()){sel.rot=(sel.rot+n)%4;draw()}};
+const cancel=()=>{if(!sel||locked())return;if(sel.src==='held')sel.at=S.pl[active()].b.length?null:[0,0];else sel=null;draw()};
 const first=()=>S.pl[active()].b.length?null:[0,0];
 const ACT={left:()=>rot(3),right:()=>rot(1),cancel,ok:confirmMove,pass:next,fast,back(){view=null;draw()},end:()=>showEnd(),
  undock(){S.offer.push(S.esc.pop());S.docked=false;sel=null;draw()}};
 function dock(){S.docked=false;S.held=S.deck.shift();sel={src:'held',rot:0,at:first()};draw()}
 $('game').addEventListener('click',e=>{const q=s=>e.target.closest(s);let t;
  if(t=q('[data-act]'))return ACT[t.dataset.act]();
- if(isAI()&&!q('[data-v]'))return;
+ if(locked()&&!q('[data-v]'))return;
  if(q('[data-dock]')){view=null;S.esc.push(S.offer.pop());S.docked=true;sel=null;return draw()}
  if(q('[data-deck]')){view=null;if(canDraw())dock();return}
  if(t=q('[data-v]')){const i=+t.dataset.v;view=i===active()||view===i?null:i;return draw()}
@@ -331,25 +347,83 @@ $('game').addEventListener('click',e=>{const q=s=>e.target.closest(s);let t;
  if(q('#ghost'))rot(1)});
 addEventListener('keydown',e=>{if($('game').hidden||document.querySelector('dialog[open]')||e.ctrlKey||e.metaKey)return;const k=e.key.toLowerCase(),sp=document.activeElement?.closest?.('.spot');
  if(sp&&(k==='enter'||k===' ')){e.preventDefault();sel.at=[+sp.dataset.x,+sp.dataset.y];return draw()}
- if(k==='r')rot(1);else if(k==='escape'){if(sel&&!isAI())cancel();else setBig(false)}else if(k==='enter'&&document.activeElement?.tagName!=='BUTTON'){if(S.phase==='done'||isAI())fast();else if(sel?.at&&view==null&&!isAI())confirmMove()}});
-function showEnd(){const r=rank();$('win').textContent=S.pl[r[0]].name+' remporte la partie !';$('ranks').innerHTML=r.map((i,n)=>`<div class="rank"><span>${n+1}. ${esc(S.pl[i].name)}<br><small>${s(S.pl[i].b.filter(t=>t.done).length,'île')} réveillée(s) sur ${S.pl[i].b.length}</small></span><b>${fm(S.pl[i].score)}</b></div>`).join('');$('end').showModal()}
+ if(k==='r')rot(1);else if(k==='escape'){if(sel&&!locked())cancel();else setBig(false)}else if(k==='enter'&&document.activeElement?.tagName!=='BUTTON'){if(S.phase==='done'||isAI())fast();else if(sel?.at&&view==null&&!locked())confirmMove()}});
+function showEnd(){const r=rank();$('win').textContent=S.pl[r[0]].name+' remporte la partie !';$('ranks').innerHTML=r.map((i,n)=>`<div class="rank"><span>${n+1}. ${esc(S.pl[i].name)}<br><small>${s(S.pl[i].b.filter(t=>t.done).length,'île')} réveillée(s) sur ${S.pl[i].b.length}</small></span><b>${fm(S.pl[i].score)}</b></div>`).join('');$('again').textContent=net?'Revanche':'Nouvelle partie';if(!$('end').open)$('end').showModal()}
+
+/* ---------- à distance ---------- */
+// Supabase garde l'état de la partie. Chaque écriture annonce la version qu'elle remplace : si un autre appareil est passé avant, on relit.
+const API='https://mjinwdreubikkujuzdud.supabase.co/rest/v1/rpc/',PUB='sb_publishable_qTffZe01qYue3LSMwak1nQ_uyqKqNGM';
+const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}return null};
+let net=null,pollT=0;
+const ME=ls('iles-en-vue-moi')||Array.from(crypto.getRandomValues(new Uint8Array(9)),b=>b.toString(16).padStart(2,'0')).join('');ls('iles-en-vue-moi',ME);
+const mine=()=>!net||S.pl[active()]?.who===ME;
+const locked=()=>isAI()||!mine();
+// Un seul appareil fait avancer la partie : celui du joueur actif, ou du dernier humain avant l'ordinateur. Les autres prennent le relais s'il s'absente.
+function drives(){if(!net)return true;const n=S.pl.length;let i=active()??S.cur;for(let k=0;k<n&&S.pl[i].ai;k++)i=(i+n-1)%n;return S.pl[i].who===ME}
+async function rpc(f,a){const c=new AbortController,t=setTimeout(()=>c.abort(),10000);
+ try{const r=await fetch(API+f,{method:'POST',headers:{apikey:PUB,'Content-Type':'application/json'},body:JSON.stringify(a),signal:c.signal});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}finally{clearTimeout(t)}}
+const offline=b=>$('off').hidden=!b||!net;
+function push(){const j=JSON.stringify(S);if(j===net.last)return;net.last=j;net.dirty=true;flush(net)}
+async function flush(n){if(n.busy||!n.dirty)return;n.busy=true;n.dirty=false;let clash=false,wait=0;
+ try{const v=await rpc('ecrire_partie',{p_code:n.code,p_version:n.v,p_etat:JSON.parse(n.last)});offline(false);if(v>0)n.v=v;else clash=true}catch{offline(true);n.dirty=true;wait=2000}
+ n.busy=false;if(clash){n.dirty=false;n.v=0;if(net===n)poll()}else if(n.dirty)setTimeout(flush,wait,n)}
+async function poll(){clearTimeout(pollT);const n=net;if(!n)return;
+ if(!n.busy&&!n.dirty)try{const r=await rpc('lire_partie',{p_code:n.code,p_version:n.v});if(net!==n)return;offline(false);
+  if(!r){ls(KEY+'-net',null);leave();home();return fail("Cette partie n'existe plus.")}
+  if(!n.busy&&!n.dirty&&r.etat&&r.v>n.v)adopt(r.v,r.etat)}catch{if(net===n)offline(true)}
+ if(net===n){clearTimeout(pollT);pollT=setTimeout(poll,document.hidden?5000:1500)}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()});
+function adopt(v,g){net.v=v;net.last=JSON.stringify(g);if(g.lobby)return lobby(g);
+ S=g;view=null;sel=S.held!=null&&!locked()?{src:'held',rot:0,at:first()}:null;draw();auto();if(S.phase==='end')showEnd();else if($('end').open)$('end').close()}
+const setUrl=c=>{try{const u=new URL(location.href);c?u.searchParams.set('partie',c):u.searchParams.delete('partie');history.replaceState(null,'',u)}catch{}};
+const linkOf=c=>{const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('partie',c);return u.href};
+function enter(code,v,g){clearTimeout(timer);clearTimeout(brain);net={code,v:0,last:'',busy:false,dirty:false};ls(KEY+'-net',code);setUrl(code);adopt(v,g);pollT=setTimeout(poll,1500)}
+function leave(){if(net&&S?.phase==='end')ls(KEY+'-net',null);clearTimeout(pollT);clearTimeout(timer);clearTimeout(brain);net=null;S=null;setUrl('');$('off').hidden=true;$('lobby').hidden=true;document.title='Îles en vue'}
+async function create(){const seats=ais.slice(0,nb).map((k,i)=>i?{name:k?names[i].trim()||AIN[k]:'',ai:k}:{name:names[0].trim()||'Joueur 1',ai:0,who:ME});
+ if(seats.every((q,i)=>!i||q.ai))throw Object.assign(Error(),{say:'Garde au moins une place pour un joueur à distance.'});
+ const g={lobby:true,seats},code=await rpc('creer_partie',{p_etat:g});enter(code,1,g)}
+async function join(code,name){const say=m=>Object.assign(Error(),{say:m});code=code.trim().toUpperCase();name=name.trim();if(!/^[A-Z0-9]{6}$/.test(code))throw say('Le code fait 6 lettres ou chiffres.');
+ for(let k=0;k<6;k++){const r=await rpc('lire_partie',{p_code:code,p_version:0});if(!r)throw say('Aucune partie avec ce code.');let g=r.etat;const L=g.lobby?g.seats:g.pl;
+  if(L.some(q=>q.who===ME))return enter(code,r.v,g);
+  if(g.lobby){const i=L.findIndex(q=>!q.ai&&!q.who);L[i].who=ME;L[i].name=name||'Joueur '+(i+1);
+   if(L.every(q=>q.ai||q.who)){newGame(uniq(L.map(q=>q.name)),L.map(q=>q.ai),L.map(q=>q.who));g=S;S=null}}
+  else{const q=name&&L.find(q=>!q.ai&&q.name.toLowerCase()===name.toLowerCase());if(!q)throw say("Cette partie est complète. Pour reprendre ta place depuis un autre appareil, mets le même nom qu'au départ.");q.who=ME}
+  const v=await rpc('ecrire_partie',{p_code:code,p_version:r.v,p_etat:g});if(v>0)return enter(code,v,g)}
+ throw say('La partie est très occupée, réessaie.')}
+function lobby(g){home();for(const i of ['mode','nb','names','codeRow','go','err'])$(i).hidden=true;$('lobby').hidden=false;$('lcode').textContent=net.code;$('llink').textContent=linkOf(net.code);
+ $('lseats').innerHTML=g.seats.map((q,i)=>`<div>${token(i)}<span>${q.ai||q.who?esc(q.name)+(q.who===ME?' (toi)':''):'En attente…'}</span></div>`).join('')}
+$('share').onclick=async()=>{const url=linkOf(net.code),b=$('share');try{if(navigator.share&&matchMedia('(pointer:coarse)').matches)return await navigator.share({title:'Îles en vue',text:'Rejoins ma partie !',url});await navigator.clipboard.writeText(url);b.textContent='Lien copié'}catch(e){if(e.name!=='AbortError')b.textContent='Copie le lien ci-dessus'}setTimeout(()=>b.textContent='Envoyer le lien',2500)};
+$('lquit').onclick=()=>{leave();home()};
+const fail=m=>{$('err').textContent=m;$('err').hidden=!m};
+async function attempt(f){fail('');for(const i of ['start','resumeNet'])$(i).disabled=true;try{await f()}catch(e){S=null;fail(e.say||'Connexion impossible pour le moment. Vérifie ton réseau et réessaie.')}for(const i of ['start','resumeNet'])$(i).disabled=false}
+const uniq=l=>{const seen={};return l.map(w=>{seen[w]=(seen[w]||0)+1;return seen[w]>1?w+' '+seen[w]:w})};
 
 /* ---------- accueil ---------- */
-const KEY='iles-en-vue';const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let mode='local';const MODE={local:['Même écran',"Lever l'ancre"],host:['À distance','Créer la partie'],join:['Rejoindre','Rejoindre']};
+$('mode').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;fail('');home()}};
+$('resumeNet').onclick=()=>attempt(()=>join(ls(KEY+'-net')||'',names[0]));
+const KEY='iles-en-vue';const save=()=>{if(net)return push();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const load=()=>{try{const g=JSON.parse(localStorage.getItem(KEY));return g?.pl&&g.phase!=='end'?g:null}catch{return null}};
 let nb=2,names=['','','',''],ais=[0,0,0,0];const AIN=['','Ordi facile','Ordi moyen','Ordi difficile'];
 try{const c=JSON.parse(localStorage.getItem(KEY+'-table'));if(c?.names?.length===4&&c.ais?.length===4&&GOAL[c.nb]){nb=c.nb;names=c.names.map(String);ais=c.ais.map(n=>AIN[n]!=null?n:0)}}catch{}
 function home(){setBig(false);$('game').hidden=true;$('home').hidden=false;$('resume').hidden=!load();
+ for(const i of ['mode','names','go'])$(i).hidden=false;$('lobby').hidden=true;$('nb').hidden=mode==='join';$('codeRow').hidden=mode!=='join';$('start').textContent=MODE[mode][1];
+ {const c=ls(KEY+'-net');$('resumeNet').hidden=!c;$('resumeNet').textContent='Reprendre à distance ('+c+')'}
+ $('mode').innerHTML=Object.keys(MODE).map(m=>`<button type="button" data-m="${m}" aria-pressed="${m===mode}">${MODE[m][0]}</button>`).join('');
  $('nb').innerHTML=[2,3,4].map(n=>`<button type="button" data-n="${n}" aria-pressed="${n===nb}">${n} joueurs</button>`).join('');
- $('names').innerHTML=names.slice(0,nb).map((n,i)=>`<label>${token(i)}<input id="n${i}" maxlength="14" aria-label="Nom du joueur ${i+1}" placeholder="${ais[i]?AIN[ais[i]]:'Joueur '+(i+1)}" value="${esc(n)}"><select id="a${i}" aria-label="Qui joue à la place ${i+1}">${['Humain','Ordinateur facile','Ordinateur moyen','Ordinateur difficile'].map((t,k)=>`<option value="${k}" ${ais[i]===k?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}
+ const far=mode==='host';
+ if(mode==='join')$('names').innerHTML=`<label>Ton nom<input id="n0" maxlength="14" placeholder="Ton nom" value="${esc(names[0])}"></label>`;
+ else $('names').innerHTML=names.slice(0,nb).map((n,i)=>`<label>${token(i)}<input id="n${i}" maxlength="14" aria-label="Nom du joueur ${i+1}" placeholder="${far&&i&&!ais[i]?'Invité':ais[i]&&!(far&&!i)?AIN[ais[i]]:'Joueur '+(i+1)}" ${far&&i&&!ais[i]?'disabled':`value="${esc(n)}"`}><select ${far&&!i?'hidden':''} id="a${i}" aria-label="Qui joue à la place ${i+1}">${[far?'À distance':'Humain','Ordinateur facile','Ordinateur moyen','Ordinateur difficile'].map((t,k)=>`<option value="${k}" ${ais[i]===k?'selected':''}>${t}</option>`).join('')}</select></label>`).join('')}
 $('nb').onclick=e=>{const n=e.target.dataset.n;if(n){nb=+n;home()}};
-$('names').oninput=e=>{const i=+e.target.id[1];if(e.target.id[0]==='n')names[i]=e.target.value;else{ais[i]=+e.target.value;$('n'+i).placeholder=ais[i]?AIN[ais[i]]:'Joueur '+(i+1)}};
+$('names').oninput=e=>{const i=+e.target.id[1];if(e.target.id[0]==='n')names[i]=e.target.value;else{ais[i]=+e.target.value;if(mode==='host')home();else $('n'+i).placeholder=ais[i]?AIN[ais[i]]:'Joueur '+(i+1)}};
 $('setup').onsubmit=e=>{e.preventDefault();try{localStorage.setItem(KEY+'-table',JSON.stringify({nb,names,ais}))}catch{}
- const seen={};newGame(names.slice(0,nb).map((n,i)=>{let w=n.trim()||(ais[i]?AIN[ais[i]]:'Joueur '+(i+1));seen[w]=(seen[w]||0)+1;return seen[w]>1?w+' '+seen[w]:w}),ais);draw();auto()};
+ if(mode==='host')return attempt(create);if(mode==='join')return attempt(()=>join($('code').value,names[0]));
+ newGame(uniq(names.slice(0,nb).map((n,i)=>n.trim()||(ais[i]?AIN[ais[i]]:'Joueur '+(i+1)))),ais);draw();auto()};
 const revive=g=>{S=g;view=null;sel=S.held!=null&&!S.pl[active()].ai?{src:'held',rot:0,at:first()}:null;draw();auto()};
 $('resume').onclick=()=>{const g=load();if(g)revive(g)};
-$('quit').onclick=()=>S.phase==='end'?home():$('ask').showModal();
-$('yes').onclick=()=>{$('ask').close();home()};$('again').onclick=()=>{$('end').close();home()};
+$('quit').onclick=()=>S.phase==='end'?(leave(),home()):$('ask').showModal();
+$('yes').onclick=()=>{$('ask').close();leave();home()};
+$('again').onclick=()=>{$('end').close();if(!net){leave();return home()}const o=[...S.pl].sort((x,y)=>x.c-y.c);newGame(o.map(q=>q.name),o.map(q=>q.ai),o.map(q=>q.who));draw();auto()};
 document.addEventListener('click',e=>{if(e.target.closest('[data-rules]'))$('rules').showModal();if(e.target.closest('[data-close]'))e.target.closest('dialog').close()});
 $('kinds').innerHTML=KIND.map((k,i)=>`<div><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="15" fill="${k[1]}"/><g transform="translate(50 50) scale(1.4)">${ART[i]}</g><g transform="translate(83 17)"><circle r="12" fill="${k[2]}"/><g fill="#fff">${GLY[i]}</g></g></svg>${k[0]}</div>`).join('');
 const isle=(k,x,y,z)=>`<g transform="translate(${x} ${y}) scale(${z})"><ellipse cy="24" rx="40" ry="6" fill="#0a4a64" opacity=".5"/>${ART[k]}</g>`;
@@ -360,8 +434,9 @@ $('scene').innerHTML=`<defs><linearGradient id="k" x2="0" y2="1"><stop stop-colo
 ${isle(3,640,372,2.2)}${isle(2,1060,392,2.8)}<path d="M0 450q100-24 200 0t200 0 200 0 200 0 200 0 200 0V760H0Z" fill="#23879d"/>${isle(0,850,440,5)}${sail(PCOL[1],610,440,2.2)}
 <path d="M0 570q120-28 240 0t240 0 240 0 240 0 240 0V760H0Z" fill="#14708a"/>${isle(1,1040,620,5.4)}${sail('#fff',730,560,4)}<path d="M0 705q150-30 300 0t300 0 300 0 300 0V760H0Z" fill="#0d5c7a"/>`;
 {let last='';new ResizeObserver(()=>{const k=$('sea').clientWidth+'x'+$('sea').clientHeight;if(k===last)return;last=k;requestAnimationFrame(()=>{if(!$('game').hidden&&S)draw()})}).observe($('sea'))}
-const boot=d=>d?.S?revive(d.S):home();
-window.claude?.hot?.snapshot?.(()=>({S:$('game').hidden?null:S}));
+const boot=d=>{if(d?.S)return revive(d.S);let c='';try{c=(new URL(location.href).searchParams.get('partie')||'').toUpperCase().slice(0,6)}catch{}
+ if(c){mode='join';$('code').value=c}home();if(c&&c===ls(KEY+'-net'))attempt(()=>join(c,names[0]))};
+window.claude?.hot?.snapshot?.(()=>({S:net||$('game').hidden?null:S}));
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
